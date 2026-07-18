@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>شات التحالف العام</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #141419; color: #e1e1e6; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        
+        .header { text-align: center; margin: 15px 0; width: 100%; max-width: 650px; display: flex; justify-content: space-between; align-items: center; background: #1c1c24; padding: 12px 20px; border-radius: 10px; border: 1px solid #2d2d3d; }
+        .header h2 { margin: 0; font-size: 1.2rem; color: #ff9f43; }
+        
+        .admin-btn { background: #ff4757; color: #fff; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; transition: 0.2s; }
+        .admin-btn:hover { background: #ff6b81; }
+
+        #chat-container { width: 100%; max-width: 650px; background: #1c1c24; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.5); border: 1px solid #2d2d3d; display: flex; flex-direction: column; }
+        
+        #messages { height: 500px; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: #181820; }
+        
+        .msg { background: #262632; padding: 12px 16px; border-radius: 10px; max-width: 85%; width: fit-content; border-right: 4px solid #ff9f43; position: relative; animation: fadeIn 0.3s ease-in-out; }
+        .msg .username { font-weight: bold; color: #ff9f43; margin-bottom: 4px; display: inline-block; font-size: 0.95rem; }
+        .msg .text { display: block; word-break: break-word; line-height: 1.4; font-size: 0.95rem; }
+        .msg .time { font-size: 0.75rem; color: #777785; display: block; text-align: left; margin-top: 5px; }
+
+        /* تنسيق خاص برسائل الأدمن الظاهرة للشعب */
+        .msg.admin-msg { border-right-color: #ff4757; background: #2d1f24; }
+        .msg.admin-msg .username { color: #ff4757; }
+
+        #input-area { padding: 15px; display: flex; gap: 10px; background: #1c1c24; border-top: 1px solid #2d2d3d; }
+        input { padding: 12px; border: 1px solid #2d2d3d; border-radius: 8px; outline: none; font-size: 0.95rem; background: #141419; color: #fff; transition: 0.2s; }
+        input:focus { border-color: #ff9f43; }
+        #username-input { width: 25%; font-weight: bold; text-align: center; color: #ff9f43; }
+        #message-input { flex-grow: 1; }
+        
+        button.send-btn { padding: 0 25px; background: #ff9f43; border: none; border-radius: 8px; color: #141419; cursor: pointer; font-weight: bold; font-size: 1rem; transition: 0.2s; }
+        button.send-btn:hover { background: #ffb366; transform: translateY(-1px); }
+
+        /* شاشات المودال (النافذة المنبثقة) */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 1000; padding: 20px; }
+        .modal-content { background: #1c1c24; padding: 25px; border-radius: 12px; border: 1px solid #2d2d3d; text-align: center; max-width: 400px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+        .modal-content h3 { margin-top: 0; color: #fff; margin-bottom: 15px; }
+        .modal-content input { width: 100%; text-align: center; margin-bottom: 15px; font-size: 1.1rem; letter-spacing: 2px; }
+        .modal-actions { display: flex; gap: 10px; justify-content: center; }
+        .modal-actions button { padding: 10px 20px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        .btn-confirm { background: #ff4757; color: white; }
+        .btn-cancel { background: #3a3a4a; color: #e1e1e6; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        @media (max-width: 500px) {
+            #username-input { width: 35%; }
+            .header h2 { font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2>⚔️ ساحة الدردشة العامة للتحالف ⚔️</h2>
+        <button class="admin-btn" onclick="openAdminModal()">لوحة الإدارة ⚙️</button>
+    </div>
+    
+    <div id="chat-container">
+        <!-- صندوق المحادثات الفورية -->
+        <div id="messages"></div>
+        
+        <!-- خانة الكتابة والإرسال -->
+        <div id="input-area">
+            <input type="text" id="username-input" placeholder="الاسم" value="محارب">
+            <input type="text" id="message-input" placeholder="اكتب رسالة إلى التحالف..." autocomplete="off">
+            <button class="send-btn" onclick="sendMessage()">إرسال</button>
+        </div>
+    </div>
+
+    <!-- مودال تسجيل دخول الأدمن -->
+    <div id="adminModal" class="modal">
+        <div class="modal-content">
+            <h3 id="modal-title">تسجيل دخول الإدارة</h3>
+            <p style="color: #aaa; font-size: 0.85rem; margin-bottom: 15px;">أدخل كلمة السر لفتح الصلاحيات الإدارية وتعديل الشات</p>
+            <input type="password" id="adminPasswordInput" placeholder="••••••••">
+            <div class="modal-actions">
+                <button class="btn-confirm" onclick="submitAdminPassword()">دخول</button>
+                <button class="btn-cancel" onclick="closeAdminModal()">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const messagesDiv = document.getElementById('messages');
+        const usernameInput = document.getElementById('username-input');
+        const messageInput = document.getElementById('message-input');
+        const adminModal = document.getElementById('adminModal');
+        const adminPasswordInput = document.getElementById('adminPasswordInput');
+        
+        // حفظ رمز وجلسة الأدمن محلياً إذا نجح تسجيل الدخول
+        let adminSessionPassword = localStorage.getItem('admin_pwd') || "";
+
+        // تحميل أرشيف الشات عند فتح الصفحة أول مرة
+        socket.on('loadHistory', (history) => {
+            messagesDiv.innerHTML = '';
+            history.forEach(msg => appendMessageElement(msg));
+            scrollToBottom();
+        });
+
+        // استقبال الرسائل الفورية الجديدة
+        socket.on('message', (msg) => {
+            appendMessageElement(msg);
+            scrollToBottom();
+        });
+
+        // إذا قام الأدمن بحذف رسالة
+        socket.on('messageDeleted', (msgId) => {
+            const element = document.getElementById(msgId);
+            if (element) {
+                element.style.opacity = '0.3';
+                element.querySelector('.text').innerHTML = '<i>🚫 تم حذف هذه الرسالة بواسطة مسؤول الإدارة.</i>';
+                // إزالة أزرار الحذف إن وجدت لدى مسؤولين آخرين متصلين
+                const delBtn = element.querySelector('.del-btn-inline');
+                if (delBtn) delBtn.remove();
+            }
+        });
+
+        // إذا تم تطهير الشات بالكامل
+        socket.on('chatCleared', () => {
+            messagesDiv.innerHTML = '<div style="text-align:center;color:#777;font-size:0.9rem;padding:20px;">🧹 تم مسح وتطهير سجل المحادثة بواسطة الإدارة</div>';
+        });
+
+        // نتيجة التحقق من كلمة السر
+        socket.on('adminAuthResult', (res) => {
+            if (res.success) {
+                alert("✨ تم تفعيل وضع المشرف بنجاح! تم تحويلك تلقائياً إلى لوحة تحكم الأدمن المتقدمة.");
+                localStorage.setItem('admin_pwd', adminPasswordInput.value);
+                window.location.href = "/admin.html"; // التوجيه لصفحة الإدارة المخصصة
+            } else {
+                alert("❌ خطأ: " + res.error);
+                adminPasswordInput.value = '';
+            }
+        });
+
+        // دالة إنشاء وعرض عنصر الرسالة في الواجهة
+        function appendMessageElement(msg) {
+            const isControlMsg = msg.user.toLowerCase().includes('أدمن') || msg.user.toLowerCase().includes('admin') || msg.user.toLowerCase().includes('قائد');
+            
+            const msgElement = document.createElement('div');
+            msgElement.classList.add('msg');
+            if (isControlMsg) msgElement.classList.add('admin-msg');
+            msgElement.id = msg.id;
+
+            msgElement.innerHTML = `
+                <span class="username">${escapeHTML(msg.user)}</span>
+                <span class="text">${escapeHTML(msg.text)}</span>
+                <span class="time">${msg.time}</span>
+            `;
+            messagesDiv.appendChild(msgElement);
+        }
+
+        // دالة إرسال الرسالة من العضو
+        function sendMessage() {
+            const user = usernameInput.value.trim();
+            const text = messageInput.value.trim();
+            
+            if (!user) return alert("الرجاء إدخال اسم مستعار أولاً!");
+            if (!text) return;
+
+            socket.emit('chatMessage', { user, text });
+            messageInput.value = '';
+            messageInput.focus();
+        }
+
+        // إرسال بالضغط على Enter
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        function scrollToBottom() {
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function openAdminModal() {
+            // إذا كان مسجلاً للدخول مسبقاً، نتوجه فوراً للوحة الإدارة
+            if (adminSessionPassword) {
+                window.location.href = "/admin.html";
+            } else {
+                adminModal.style.display = 'flex';
+                adminPasswordInput.focus();
+            }
+        }
+
+        function closeAdminModal() {
+            adminModal.style.display = 'none';
+            adminPasswordInput.value = '';
+        }
+
+        function submitAdminPassword() {
+            const pwd = adminPasswordInput.value;
+            if (!pwd) return alert("الرجاء كتابة كلمة السر!");
+            socket.emit('adminLogin', pwd);
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
